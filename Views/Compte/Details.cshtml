@@ -1,0 +1,177 @@
+@model BanqueDevoir.Models.CompteDetailsViewModel
+
+@{
+    ViewData["Title"] = "Détails du compte";
+    // Récupérer le numéro de compte pour le champ de recherche initial
+    var currentNumeroCompte = ViewBag.NumeroCompte as string ?? "";
+    var showSearch = ViewBag.ShowSearch as bool? ?? true;
+    var errorMessage = ViewBag.ErrorMessage as string;
+    
+    // Style de base pour simuler la maquette (à mettre dans un fichier CSS réel)
+    string style = @"
+        .container-devoir { display: flex; gap: 20px; max-width: 1200px; margin: 50px auto; padding: 20px; background-color: #f8f9fa; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .side-panel { flex: 1; min-width: 300px; padding: 20px; background-color: #fff; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .main-panel { flex: 3; padding: 20px; background-color: #fff; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h2 { border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 20px; }
+        .info-group p { margin: 5px 0; font-size: 1.1em; }
+        .info-group p span { font-weight: bold; color: #333; }
+        .stat-box { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; }
+        .transaction-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .transaction-table th, .transaction-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        .deposit { color: green; font-weight: bold; }
+        .withdrawal { color: red; font-weight: bold; }
+        .pagination-controls a { margin: 0 5px; padding: 5px 10px; border: 1px solid #007bff; text-decoration: none; border-radius: 4px; }
+        .pagination-controls .active { background-color: #007bff; color: white; }
+        .header-actions { float: right; }
+        .btn-primary { background-color: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; text-decoration: none; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+        .statut-bloque { background-color: #ffe0b2; color: #e65100; padding: 2px 8px; border-radius: 3px; font-weight: bold; }
+    ";
+}
+
+<style>
+    @Html.Raw(style)
+</style>
+
+<div class="header-actions">
+    <a href="#" class="btn-secondary">← Retour</a>
+    <a href="#" class="btn-primary">⊕ Nouvelle transaction</a>
+</div>
+
+<h1>Détails du compte</h1>
+<hr />
+
+<form asp-action="Details" method="get">
+    <div class="search-box">
+        <label for="numeroCompte">**Saisir le numéro de compte :**</label>
+        <input type="text" id="numeroCompte" name="numeroCompte" value="@currentNumeroCompte" placeholder="Ex: C00123456" required />
+        <button type="submit" class="btn-primary">OK</button>
+    </div>
+</form>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div style="color: red; padding: 10px; border: 1px solid red; margin-bottom: 15px;">
+        **Erreur :** @errorMessage
+    </div>
+}
+
+@if (Model != null && Model.Compte != null)
+{
+    <div class="container-devoir">
+        <div class="side-panel">
+            
+            <h2>Informations du compte</h2>
+            <div class="info-group">
+                <p>N° Compte: <span>@Model.Compte.NumeroCompte</span></p>
+                <p>Titulaire: <span>@Model.Compte.Titulaire</span></p>
+                <p>Type: <span>@Model.Compte.TypeCompte</span></p>
+                <p>Solde actuel: <span class="deposit">@Model.Compte.SoldeActuel.ToString("N0") FCFA</span></p>
+                <p>Date de création: <span>@Model.Compte.DateCreation.ToString("dd/MM/yyyy")</span></p>
+                <p>Statut: 
+                    @if (Model.Compte.Statut == "Bloqué")
+                    {
+                        <span class="statut-bloque">Bloqué (@(Model.Compte.DateDeblocage?.ToString("dd/MM") ?? ""))</span>
+                    }
+                    else
+                    {
+                        <span>@Model.Compte.Statut</span>
+                    }
+                </p>
+                @if (Model.Compte.DateDeblocage.HasValue)
+                {
+                    <p>Date de déblocage: <span>@Model.Compte.DateDeblocage.Value.ToString("dd/MM/yyyy")</span></p>
+                }
+            </div>
+            
+            <div style="margin-top: 20px;">
+                <button type="button" disabled style="background-color: #ffc107; color: #333; border: none; padding: 8px 15px; border-radius: 4px; cursor: not-allowed;"><span style="font-size: 1.2em;">✍</span> Modifier</button>
+                <button type="button" disabled style="background-color: #dc3545; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: not-allowed;"><span style="font-size: 1.2em;">🗑️</span> Supprimer</button>
+            </div>
+            
+            <div class="stat-box">
+                <h2>Statistiques</h2>
+                <p>Total des dépôts: <span class="deposit">@Model.Statistiques.TotalDesDepots.ToString("N0") FCFA</span></p>
+                <p>Total des retraits: <span class="withdrawal">@Model.Statistiques.TotalDesRetraits.ToString("N0") FCFA</span></p>
+                <p>Nombre de transactions: <span>@Model.Statistiques.NombreDeTransactions</span></p>
+                <p>Dernière transaction: <span>@(Model.Statistiques.DerniereTransaction?.ToString("dd/MM/yyyy") ?? "N/A")</span></p>
+            </div>
+        </div>
+
+        <div class="main-panel">
+            <h2>Historique des transactions</h2>
+            
+            <div style="text-align: right; margin-bottom: 10px;">
+                <div class="header-actions">
+                    <form asp-action="Details" method="get" style="display: inline-block;">
+                        <input type="hidden" name="numeroCompte" value="@Model.Compte.NumeroCompte" />
+                        
+                        <select name="filtreType" onchange="this.form.submit()">
+                             <option value="">Filtrer par Type</option>
+                             <option value="Dépôt" selected="@(Model.FiltreType == "Dépôt")">Dépôt</option>
+                             <option value="Retrait" selected="@(Model.FiltreType == "Retrait")">Retrait</option>
+</select>
+                    </form>
+                    <a href="#" class="btn-secondary">Exporter</a>
+                </div>
+            </div>
+
+            <table class="transaction-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Montant</th>
+                        <th>Solde après</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var trans in Model.Transactions)
+                    {
+                        var montantClass = trans.Type == "Dépôt" ? "deposit" : "withdrawal";
+                        var montantSign = trans.Type == "Dépôt" ? "+" : "-";
+
+                        <tr>
+                            <td>@trans.ID</td>
+                            <td>@trans.Date.ToString("dd/MM/yyyy")</td>
+                            <td><span class="@montantClass">@trans.Type</span></td>
+                            <td><span class="@montantClass">@montantSign@trans.Montant.ToString("N0") FCFA</span></td>
+                            <td>@trans.SoldeApres.ToString("N0") FCFA</td>
+                            <td>@trans.Description</td>
+                        </tr>
+                    }
+                    @if (!Model.Transactions.Any())
+                    {
+                        <tr><td colspan="6">Aucune transaction trouvée pour le filtre sélectionné.</td></tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="pagination-controls" style="text-align: center; margin-top: 15px;">
+                <a asp-action="Details" 
+                   asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                   asp-route-filtreType="@Model.FiltreType"
+                   asp-route-page="@(Model.CurrentPage > 1 ? Model.CurrentPage - 1 : 1)"
+                   class="@(Model.CurrentPage == 1 ? "disabled" : "")">Précédent</a>
+
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <a asp-action="Details" 
+                       asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                       asp-route-filtreType="@Model.FiltreType"
+                       asp-route-page="@i" 
+                       class="@(i == Model.CurrentPage ? "active" : "")">@i</a>
+                }
+                
+                <a asp-action="Details" 
+                   asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                   asp-route-filtreType="@Model.FiltreType"
+                   asp-route-page="@(Model.CurrentPage < Model.TotalPages ? Model.CurrentPage + 1 : Model.TotalPages)"
+                   class="@(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">Suivant</a>
+            </div>
+
+        </div>
+    </div>
+}
